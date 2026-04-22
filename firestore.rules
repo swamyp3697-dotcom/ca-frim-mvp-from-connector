@@ -1,0 +1,162 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: clients
+// Document ID: {clientId}
+// Fields:
+//   - name: string (required) - Client name
+//   - type: string (required, enum) - Entity type
+//   - gstin: string (optional) - GSTIN
+//   - status: string (required, enum) - Active/On Hold/Inactive
+//   - createdAt: timestamp (required) - Creation time
+//   - createdBy: string (required) - UID of creator
+//
+// Collection: compliance
+// Document ID: {eventId}
+// Fields:
+//   - clientId: string (required) - Ref to client
+//   - clientName: string (required) - Denormalized client name
+//   - type: string (required, enum) - GST/TDS/IT/ROC
+//   - dueDate: timestamp (required) - Deadline
+//   - status: string (required, enum) - Pending/Completed/etc
+//   - assignedTo: string (optional) - UID of staff
+//
+// Collection: staff
+// Document ID: {uid}
+// Fields:
+//   - uid: string (required) - User UID
+//   - name: string (required) - Staff name
+//   - role: string (required, enum) - Admin/Partner/Senior/Junior
+//
+// Collection: tasks
+// Document ID: {taskId}
+// Fields:
+//   - title: string (required)
+//   - clientName: string (required)
+//   - dueDate: string (required)
+//   - status: string (required)
+//   - checklist: list (optional)
+//   - timeLogs: list (optional)
+//   - activityLog: list (optional)
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global bypass for bootstrap admin
+    match /{document=**} {
+      allow read, write: if request.auth.token.email == "swamyp2002@gmail.com";
+    }
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isStaff() {
+      return isAuthenticated() && 
+        (exists(/databases/$(database)/documents/staff/$(request.auth.uid)) || 
+         request.auth.token.email == "swamyp2002@gmail.com");
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (request.auth.token.email == "swamyp2002@gmail.com" || 
+         (exists(/databases/$(database)/documents/staff/$(request.auth.uid)) && 
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'Admin'));
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidClient(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.type in ['Pvt Ltd', 'LLP', 'Proprietorship', 'Partnership', 'Individual'] &&
+             data.status in ['Active', 'On Hold', 'Inactive'] &&
+             data.createdAt is timestamp &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidCompliance(data) {
+      return data.clientId is string &&
+             data.type in ['GST', 'TDS', 'Income Tax', 'ROC'] &&
+             data.dueDate is timestamp &&
+             data.status in ['Pending', 'Due Soon', 'Urgent', 'Overdue', 'Completed'];
+    }
+
+    function isValidTask(data) {
+      return data.title is string && data.title.size() > 0 &&
+             data.clientName is string &&
+             data.status in ['Pending', 'In Progress', 'Completed', 'Overdue'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /staff/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && (request.auth.uid == uid || isAdmin());
+      allow update: if isAdmin();
+    }
+
+    match /clients/{clientId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidClient(request.resource.data) && hasOnlyAllowedFields(['name', 'type', 'gstin', 'pan', 'email', 'phone', 'status', 'createdAt', 'createdBy']);
+      allow update: if isStaff() && isValidClient(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /compliance/{eventId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidCompliance(request.resource.data);
+      allow update: if isStaff() && isValidCompliance(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /documents/{docId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow update: if isStaff();
+      allow delete: if isAdmin();
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isStaff();
+      allow create: if isStaff() && isValidTask(request.resource.data);
+      allow update: if isStaff() && isValidTask(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+
+    match /notices/{noticeId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isStaff();
+      allow write: if isStaff();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

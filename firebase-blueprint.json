@@ -1,0 +1,121 @@
+{
+  "entities": {
+    "Client": {
+      "title": "Client",
+      "description": "A client of the CA firm.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name or company name of the client." },
+        "type": { "type": "string", "enum": ["Pvt Ltd", "LLP", "Proprietorship", "Partnership", "Individual"], "description": "Legal entity type." },
+        "gstin": { "type": "string", "description": "GST Identification Number." },
+        "pan": { "type": "string", "description": "Permanent Account Number." },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "status": { "type": "string", "enum": ["Active", "On Hold", "Inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string", "description": "UID of the staff member who added the client." }
+      },
+      "required": ["name", "type", "status", "createdAt", "createdBy"]
+    },
+    "ComplianceEvent": {
+      "title": "Compliance Event",
+      "description": "A statutory filing deadline for a client.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "description": "Reference to the Client entity." },
+        "clientName": { "type": "string" },
+        "type": { "type": "string", "enum": ["GST", "TDS", "Income Tax", "ROC"], "description": "Type of compliance filing." },
+        "formName": { "type": "string", "description": "Specific form name (e.g., GSTR-1, ITR-6)." },
+        "dueDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["Pending", "Due Soon", "Urgent", "Overdue", "Completed"] },
+        "assignedTo": { "type": "string", "description": "UID of the staff member assigned to this filing." },
+        "assignedName": { "type": "string" },
+        "filedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "type", "dueDate", "status"]
+    },
+    "Document": {
+      "title": "Document",
+      "description": "A file uploaded for a client.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string", "enum": ["Invoice", "Bank Statement", "Form 16", "TDS Certificate", "Other"] },
+        "url": { "type": "string", "format": "uri" },
+        "uploadedAt": { "type": "string", "format": "date-time" },
+        "uploadedBy": { "type": "string" }
+      },
+      "required": ["clientId", "name", "category", "url", "uploadedAt"]
+    },
+    "Staff": {
+      "title": "Staff",
+      "description": "A member of the CA firm.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["Admin", "Partner", "Senior", "Junior"] },
+        "active": { "type": "boolean" }
+      },
+      "required": ["uid", "name", "email", "role"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "A compliance task or workflow item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "period": { "type": "string" },
+        "clientName": { "type": "string" },
+        "assignee": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date" },
+        "priority": { "type": "string", "enum": ["Critical", "High", "Medium", "Low"] },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Completed", "Overdue"] },
+        "docStatus": { "type": "string" },
+        "notes": { "type": "string" },
+        "checklist": { "type": "array" },
+        "timeLogs": { "type": "array" },
+        "activityLog": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "clientName", "dueDate", "status"]
+    }
+  },
+  "firestore": {
+    "/clients/{clientId}": {
+      "schema": "Client",
+      "description": "Collection of clients managed by the firm."
+    },
+    "/compliance/{eventId}": {
+      "schema": "ComplianceEvent",
+      "description": "Master compliance calendar events."
+    },
+    "/documents/{docId}": {
+      "schema": "Document",
+      "description": "Metadata for documents uploaded to the vault."
+    },
+    "/staff/{uid}": {
+      "schema": "Staff",
+      "description": "Firm staff members and their roles."
+    },
+    "/tasks/{taskId}": {
+      "schema": "Task",
+      "description": "Workflow tasks for statutory filings and audits."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "type": "object" },
+      "description": "Billing records and invoices generated for clients."
+    },
+    "/notices/{noticeId}": {
+      "schema": { "type": "object" },
+      "description": "Compliance notices and reminders sent to clients."
+    },
+    "/settings/{settingId}": {
+      "schema": { "type": "object" },
+      "description": "Global application settings and configurations."
+    }
+  }
+}
